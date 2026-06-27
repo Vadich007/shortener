@@ -11,6 +11,8 @@ type Config struct {
 	FileStoragePath string
 	DatabaseDsn     string
 	SecretKey       string
+	AuditFile       string
+	AuditURL        string
 }
 
 func GetConfig() Config {
@@ -43,11 +45,23 @@ func GetConfig() Config {
 		secretKey = flag.S
 	}
 
+	auditFile := env.AuditFile
+	if auditFile == "" {
+		auditFile = flag.AuditFile
+	}
+
+	auditURL := env.AuditURL
+	if auditURL == "" {
+		auditURL = flag.AuditURL
+	}
+
 	return Config{
 		ServerAddress:   serverAddress,
 		BaseURL:         baseURL,
 		FileStoragePath: fileStoragePath,
 		DatabaseDsn:     databaseDsn,
 		SecretKey:       secretKey,
+		AuditFile:       auditFile,
+		AuditURL:        auditURL,
 	}
 }

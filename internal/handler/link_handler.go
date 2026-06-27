@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
+	"github.com/Vadich007/shortener/internal/audit"
 	"github.com/Vadich007/shortener/internal/handler/middleware"
 	"github.com/Vadich007/shortener/internal/model"
 	"github.com/Vadich007/shortener/internal/service"
@@ -13,11 +15,12 @@ import (
 )
 
 type LinkHandler struct {
-	service service.Service
+	service  service.Service
+	notifier *audit.Notifier
 }
 
-func NewLinkHandler(service service.Service) *LinkHandler {
-	return &LinkHandler{service: service}
+func NewLinkHandler(service service.Service, notifier *audit.Notifier) *LinkHandler {
+	return &LinkHandler{service: service, notifier: notifier}
 }
 
 func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +34,10 @@ func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Bad request", http.StatusBadRequest)
 		}
 		return
+	}
+	userID, _ := middleware.GetUserIDFromContext(r.Context())
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionFollow, strconv.Itoa(userID), originalLink))
 	}
 	w.Header().Set("Location", originalLink)
 	w.WriteHeader(http.StatusTemporaryRedirect)
@@ -53,6 +60,9 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
+			if h.notifier != nil {
+				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
+			}
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(shortedLink))
 		} else {
@@ -61,6 +71,9 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
+	}
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte(shortedLink))
 }
@@ -89,6 +102,9 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
+			if h.notifier != nil {
+				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
+			}
 			w.WriteHeader(http.StatusConflict)
 			json.NewEncoder(w).Encode(resp)
 		} else {
@@ -97,6 +113,9 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
+	}
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		http.Error(w, "Bad request", http.StatusBadRequest)

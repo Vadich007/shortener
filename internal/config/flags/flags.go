@@ -3,11 +3,13 @@ package flags
 import "flag"
 
 type Flags struct {
-	A string
-	B string
-	F string
-	D string
-	S string
+	A         string
+	B         string
+	F         string
+	D         string
+	S         string
+	AuditFile string
+	AuditURL  string
 }
 
 func ProcessingFlags() Flags {
@@ -17,6 +19,8 @@ func ProcessingFlags() Flags {
 	flag.StringVar(&f.F, "f", "storage/storage.json", "file storage path")
 	flag.StringVar(&f.D, "d", "", "database address")
 	flag.StringVar(&f.S, "s", "secretkey", "JWT secret key")
+	flag.StringVar(&f.AuditFile, "audit-file", "", "audit log file path")
+	flag.StringVar(&f.AuditURL, "audit-url", "", "audit remote server URL")
 	flag.Parse()
 	return f
 }
