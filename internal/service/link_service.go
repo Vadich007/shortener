@@ -18,6 +18,7 @@ type deleteTask struct {
 type LinkService struct {
 	repository repository.LinkRepository
 	conf       config.Config
+	basePrefix string
 	deleteCh   chan deleteTask
 }
 
@@ -25,6 +26,7 @@ func NewLinkService(ctx context.Context, r repository.LinkRepository, conf confi
 	s := &LinkService{
 		repository: r,
 		conf:       conf,
+		basePrefix: conf.BaseURL + "/",
 		deleteCh:   make(chan deleteTask, 1024),
 	}
 	go s.flushDeletes(ctx)
@@ -37,7 +39,7 @@ func (s *LinkService) GetLink(shortedLink string) (string, error) {
 
 func (s *LinkService) AddLink(originalLink string, userID int) (string, error) {
 	shortedLink := shorter.Shorten(originalLink)
-	return s.conf.BaseURL + "/" + shortedLink, s.repository.AddLink(shortedLink, originalLink, userID)
+	return s.basePrefix + shortedLink, s.repository.AddLink(shortedLink, originalLink, userID)
 }
 
 func (s *LinkService) PingDB() error {
@@ -45,15 +47,15 @@ func (s *LinkService) PingDB() error {
 }
 
 func (s *LinkService) AddLinksBatch(request []model.BatchRecordRequest, userID int) ([]model.BatchRecordResponse, error) {
-	m := make(map[string]string)
-	var response []model.BatchRecordResponse
+	m := make(map[string]string, len(request))
+	response := make([]model.BatchRecordResponse, 0, len(request))
 
 	for _, originalRecord := range request {
 		shortedLink := shorter.Shorten(originalRecord.OriginalURL)
 		m[originalRecord.CorrelationID] = shortedLink
 		response = append(response, model.BatchRecordResponse{
 			CorrelationID: originalRecord.CorrelationID,
-			ShortedURL:    s.conf.BaseURL + "/" + shortedLink,
+			ShortedURL:    s.basePrefix + shortedLink,
 		})
 	}
 
@@ -66,7 +68,7 @@ func (s *LinkService) GetUserUrls(userID int) ([]model.UserURLResponse, error) {
 		return nil, err
 	}
 	for i := range records {
-		records[i].ShortURL = s.conf.BaseURL + "/" + records[i].ShortURL
+		records[i].ShortURL = s.basePrefix + records[i].ShortURL
 	}
 	return records, nil
 }

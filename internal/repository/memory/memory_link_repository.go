@@ -59,7 +59,7 @@ func (r *MemoryLinkRepository) GetUserUrls(userID int) ([]model.UserURLResponse,
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	var result []model.UserURLResponse
+	result := make([]model.UserURLResponse, 0, len(r.m))
 	for _, record := range r.m {
 		if record.UserID == userID && !record.DeletedFlag {
 			result = append(result, model.UserURLResponse{

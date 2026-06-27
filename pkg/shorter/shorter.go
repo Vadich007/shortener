@@ -7,6 +7,7 @@ import (
 
 func Shorten(originalLink string) string {
 	hash := md5.Sum([]byte(originalLink))
-	shortCode := hex.EncodeToString(hash[:])
-	return shortCode
+	var encoded [32]byte
+	hex.Encode(encoded[:], hash[:])
+	return string(encoded[:])
 }
