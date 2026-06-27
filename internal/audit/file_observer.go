@@ -5,14 +5,17 @@ import (
 	"os"
 )
 
+// FileObserver записывает аудит-события в файл в формате newline-delimited JSON.
 type FileObserver struct {
 	path string
 }
 
+// NewFileObserver создаёт FileObserver, дописывающий события в файл по указанному пути.
 func NewFileObserver(path string) *FileObserver {
 	return &FileObserver{path: path}
 }
 
+// Notify сериализует событие в JSON и дописывает его в файл.
 func (f *FileObserver) Notify(e Event) {
 	data, err := json.Marshal(e)
 	if err != nil {

@@ -1,3 +1,4 @@
+// Package config обеспечивает загрузку конфигурации из переменных окружения и флагов CLI.
 package config
 
 import (
@@ -5,6 +6,7 @@ import (
 	"github.com/Vadich007/shortener/internal/config/flags"
 )
 
+// Config содержит все параметры времени выполнения сервиса сокращения URL.
 type Config struct {
 	ServerAddress   string
 	BaseURL         string
@@ -15,6 +17,8 @@ type Config struct {
 	AuditURL        string
 }
 
+// GetConfig загружает конфигурацию из переменных окружения и флагов командной строки.
+// Переменные окружения имеют приоритет над флагами.
 func GetConfig() Config {
 	env := env.GetEnv()
 	serverAddress := env.ServerAddress

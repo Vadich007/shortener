@@ -15,6 +15,7 @@ type deleteTask struct {
 	shortURL string
 }
 
+// LinkService — конкретная реализация Service, опирающаяся на LinkRepository.
 type LinkService struct {
 	repository repository.LinkRepository
 	conf       config.Config
@@ -22,6 +23,7 @@ type LinkService struct {
 	deleteCh   chan deleteTask
 }
 
+// NewLinkService создаёт LinkService и запускает фоновый воркер для обработки удалений.
 func NewLinkService(ctx context.Context, r repository.LinkRepository, conf config.Config) *LinkService {
 	s := &LinkService{
 		repository: r,
@@ -33,19 +35,23 @@ func NewLinkService(ctx context.Context, r repository.LinkRepository, conf confi
 	return s
 }
 
+// GetLink возвращает оригинальный URL, хранящийся под заданным коротким идентификатором.
 func (s *LinkService) GetLink(shortedLink string) (string, error) {
 	return s.repository.GetLink(shortedLink)
 }
 
+// AddLink сокращает originalLink, сохраняет запись для userID и возвращает полный короткий URL.
 func (s *LinkService) AddLink(originalLink string, userID int) (string, error) {
 	shortedLink := shorter.Shorten(originalLink)
 	return s.basePrefix + shortedLink, s.repository.AddLink(shortedLink, originalLink, userID)
 }
 
+// PingDB делегирует проверку доступности хранилища репозиторию.
 func (s *LinkService) PingDB() error {
 	return s.repository.PingDB()
 }
 
+// AddLinksBatch сокращает и сохраняет несколько URL, возвращая короткие ссылки в том же порядке.
 func (s *LinkService) AddLinksBatch(request []model.BatchRecordRequest, userID int) ([]model.BatchRecordResponse, error) {
 	m := make(map[string]string, len(request))
 	response := make([]model.BatchRecordResponse, 0, len(request))
@@ -62,6 +68,7 @@ func (s *LinkService) AddLinksBatch(request []model.BatchRecordRequest, userID i
 	return response, s.repository.AddLinksBatch(request, m, userID)
 }
 
+// GetUserUrls возвращает все не удалённые ссылки пользователя userID с абсолютными короткими URL.
 func (s *LinkService) GetUserUrls(userID int) ([]model.UserURLResponse, error) {
 	records, err := s.repository.GetUserUrls(userID)
 	if err != nil {

@@ -17,6 +17,7 @@ type loggingResponseWriter struct {
 	responseData *responseData
 }
 
+// LoggingMiddleware логирует URI, метод, статус, длительность и размер ответа каждого запроса.
 type LoggingMiddleware struct {
 	Sugar zap.SugaredLogger
 }
@@ -32,6 +33,7 @@ func (r *loggingResponseWriter) WriteHeader(statusCode int) {
 	r.responseData.status = statusCode
 }
 
+// WithLogging оборачивает h и после каждого запроса записывает структурированную лог-запись.
 func (l LoggingMiddleware) WithLogging(h http.Handler) http.Handler {
 	logFn := func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
