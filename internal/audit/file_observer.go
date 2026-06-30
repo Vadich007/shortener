@@ -7,27 +7,30 @@ import (
 
 // FileObserver записывает аудит-события в файл в формате newline-delimited JSON.
 type FileObserver struct {
-	path string
+	file *os.File
 }
 
-// NewFileObserver создаёт FileObserver, дописывающий события в файл по указанному пути.
-func NewFileObserver(path string) *FileObserver {
-	return &FileObserver{path: path}
+// NewFileObserver открывает файл по указанному пути и возвращает FileObserver.
+// Файл остаётся открытым до вызова Close.
+func NewFileObserver(path string) (*FileObserver, error) {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return nil, err
+	}
+	return &FileObserver{file: file}, nil
 }
 
-// Notify сериализует событие в JSON и дописывает его в файл.
+// Notify сериализует событие в JSON и дописывает его в открытый файл.
 func (f *FileObserver) Notify(e Event) {
 	data, err := json.Marshal(e)
 	if err != nil {
 		return
 	}
 	data = append(data, '\n')
+	f.file.Write(data)
+}
 
-	file, err := os.OpenFile(f.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return
-	}
-	defer file.Close()
-
-	file.Write(data)
+// Close закрывает файловый дескриптор.
+func (f *FileObserver) Close() error {
+	return f.file.Close()
 }

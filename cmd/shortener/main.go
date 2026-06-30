@@ -39,10 +39,17 @@ func main() {
 
 	var observers []audit.Observer
 	if conf.AuditFile != "" {
-		observers = append(observers, audit.NewFileObserver(conf.AuditFile))
+		fileObs, err := audit.NewFileObserver(conf.AuditFile)
+		if err != nil {
+			sugar.Fatalw("не удалось открыть audit-файл", "error", err)
+		}
+		defer fileObs.Close()
+		observers = append(observers, fileObs)
 	}
 	if conf.AuditURL != "" {
-		observers = append(observers, audit.NewHTTPObserver(conf.AuditURL))
+		httpObs := audit.NewHTTPObserver(conf.AuditURL)
+		defer httpObs.Close()
+		observers = append(observers, httpObs)
 	}
 	notifier := audit.NewNotifier(observers...)
 
