@@ -5,21 +5,28 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
+	"github.com/Vadich007/shortener/internal/audit"
 	"github.com/Vadich007/shortener/internal/handler/middleware"
 	"github.com/Vadich007/shortener/internal/model"
 	"github.com/Vadich007/shortener/internal/service"
 	"github.com/go-chi/chi/v5"
 )
 
+// LinkHandler объединяет HTTP-хендлеры эндпоинтов сервиса сокращения URL.
 type LinkHandler struct {
-	service service.Service
+	service  service.Service
+	notifier *audit.Notifier
 }
 
-func NewLinkHandler(service service.Service) *LinkHandler {
-	return &LinkHandler{service: service}
+// NewLinkHandler создаёт LinkHandler с заданным сервисом и необязательным аудит-нотификатором.
+func NewLinkHandler(service service.Service, notifier *audit.Notifier) *LinkHandler {
+	return &LinkHandler{service: service, notifier: notifier}
 }
 
+// HandleGet разрешает короткую ссылку и перенаправляет клиента на оригинальный URL (307).
+// Возвращает 410 Gone, если ссылка удалена, или 400 Bad Request при прочих ошибках.
 func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 	shortedLink := chi.URLParam(r, "shortedLink")
 	originalLink, err := h.service.GetLink(shortedLink)
@@ -32,10 +39,16 @@ func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	userID, _ := middleware.GetUserIDFromContext(r.Context())
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionFollow, strconv.Itoa(userID), originalLink))
+	}
 	w.Header().Set("Location", originalLink)
 	w.WriteHeader(http.StatusTemporaryRedirect)
 }
 
+// HandlePost принимает оригинальный URL в виде plain-text тела запроса и возвращает
+// короткую ссылку с кодом 201. При дублировании возвращает 409 Conflict.
 func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -53,6 +66,9 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
+			if h.notifier != nil {
+				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
+			}
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(shortedLink))
 		} else {
@@ -61,10 +77,16 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
+	}
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte(shortedLink))
 }
 
+// HandlePostJSON — JSON-вариант HandlePost.
+// Ожидает Content-Type: application/json и тело {"url":"..."}.
+// Возвращает {"result":"<короткий_url>"} с кодом 201 или 409 при дублировании.
 func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	var req model.Request
 
@@ -89,6 +111,9 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
+			if h.notifier != nil {
+				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
+			}
 			w.WriteHeader(http.StatusConflict)
 			json.NewEncoder(w).Encode(resp)
 		} else {
@@ -97,6 +122,9 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.notifier != nil {
+		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
+	}
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		http.Error(w, "Bad request", http.StatusBadRequest)
@@ -104,6 +132,7 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// PingDB проверяет доступность backend-хранилища и возвращает 200 или 500.
 func (h *LinkHandler) PingDB(w http.ResponseWriter, r *http.Request) {
 	if err := h.service.PingDB(); err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -112,6 +141,7 @@ func (h *LinkHandler) PingDB(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// Batch сокращает несколько URL в одном запросе и возвращает все короткие ссылки (201).
 func (h *LinkHandler) Batch(w http.ResponseWriter, r *http.Request) {
 	var req []model.BatchRecordRequest
 
@@ -141,6 +171,8 @@ func (h *LinkHandler) Batch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetUserUrls возвращает все не удалённые короткие ссылки аутентифицированного пользователя
+// (200 с JSON-массивом или 204, если ссылок нет).
 func (h *LinkHandler) GetUserUrls(w http.ResponseWriter, r *http.Request) {
 	userID, _ := middleware.GetUserIDFromContext(r.Context())
 	urls, err := h.service.GetUserUrls(userID)
@@ -157,6 +189,8 @@ func (h *LinkHandler) GetUserUrls(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(urls)
 }
 
+// DeleteUserUrls помечает переданные короткие ссылки удалёнными для аутентифицированного
+// пользователя (202 Accepted). Удаление выполняется асинхронно.
 func (h *LinkHandler) DeleteUserUrls(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Content-Type") != "application/json" {
 		http.Error(w, "Unprocessable entity", http.StatusUnprocessableEntity)

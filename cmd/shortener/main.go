@@ -1,12 +1,12 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"os/signal"
 	"syscall"
 
-	"context"
-
+	"github.com/Vadich007/shortener/internal/audit"
 	"github.com/Vadich007/shortener/internal/config"
 	"github.com/Vadich007/shortener/internal/handler"
 	"github.com/Vadich007/shortener/internal/handler/middleware"
@@ -36,7 +36,24 @@ func main() {
 	defer cancel()
 
 	serv := service.NewLinkService(ctx, repo, conf)
-	hand := handler.NewLinkHandler(serv)
+
+	var observers []audit.Observer
+	if conf.AuditFile != "" {
+		fileObs, err := audit.NewFileObserver(conf.AuditFile)
+		if err != nil {
+			sugar.Fatalw("не удалось открыть audit-файл", "error", err)
+		}
+		defer fileObs.Close()
+		observers = append(observers, fileObs)
+	}
+	if conf.AuditURL != "" {
+		httpObs := audit.NewHTTPObserver(conf.AuditURL)
+		defer httpObs.Close()
+		observers = append(observers, httpObs)
+	}
+	notifier := audit.NewNotifier(observers...)
+
+	hand := handler.NewLinkHandler(serv, notifier)
 	loggingMiddleware := middleware.LoggingMiddleware{Sugar: sugar}
 	authMiddleware := middleware.AuthMiddleware{SecretKey: conf.SecretKey}
 

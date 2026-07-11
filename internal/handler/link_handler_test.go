@@ -41,7 +41,7 @@ func TestHandleGetMethodNotAllowed(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodPut, "/", nil)
 	w := httptest.NewRecorder()
@@ -59,7 +59,7 @@ func TestHandleGetNotFound(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/asdsad", nil)
 	w := httptest.NewRecorder()
@@ -77,7 +77,7 @@ func TestHandleGetSuccess(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	r := chi.NewRouter()
 	r.Get("/{shortedLink}", hand.HandleGet)
@@ -102,7 +102,7 @@ func TestHandlePostSuccess(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	originalLink := "example.com"
 	shortedLink := "http://localhost:8080/" + shorter.Shorten(originalLink)
@@ -127,7 +127,7 @@ func TestHandlePostEmptyBody(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/", nil)
 	w := httptest.NewRecorder()
@@ -145,7 +145,7 @@ func TestHandlePostEmptyStringBody(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(""))
 	w := httptest.NewRecorder()
@@ -163,7 +163,7 @@ func TestHandlePostJsonNotExist(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	originalLink := "example.com"
 	shortedLink := "http://localhost:8080/" + shorter.Shorten(originalLink)
@@ -199,7 +199,7 @@ func TestHandlePostJsonExist(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	originalLink := "example.com"
 	shortedLink := "http://localhost:8080/" + shorter.Shorten(originalLink)
@@ -237,7 +237,7 @@ func TestGetUserUrlsNoContent(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/user/urls", nil)
 	req = req.WithContext(middleware.ContextWithUserID(req.Context(), 1))
@@ -256,7 +256,7 @@ func TestGetUserUrlsSuccess(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	const userID = 5
 	originalURL := "https://example.com"
@@ -286,7 +286,7 @@ func TestGetUserUrlsOnlyOwnUrls(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	serv.AddLink("https://user10.com", 10)
 	serv.AddLink("https://user20.com", 20)
@@ -313,7 +313,7 @@ func TestGetUserUrlsInvalidCookie(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	authMW := middleware.AuthMiddleware{SecretKey: "secretkey"}
 	r := chi.NewRouter()
@@ -337,7 +337,7 @@ func TestHandleGetGone(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	r := chi.NewRouter()
 	r.Get("/{shortedLink}", hand.HandleGet)
@@ -360,7 +360,7 @@ func TestDeleteUserUrlsAccepted(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	body, _ := json.Marshal([]string{"abc123", "def456"})
 	req := httptest.NewRequest(http.MethodDelete, "/api/user/urls", bytes.NewBuffer(body))
@@ -381,7 +381,7 @@ func TestDeleteUserUrlsWrongContentType(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/user/urls", bytes.NewBufferString(`["abc"]`))
 	req.Header.Set("Content-Type", "text/plain")
@@ -401,7 +401,7 @@ func TestDeleteUserUrlsInvalidJSON(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/user/urls", bytes.NewBufferString(`not json`))
 	req.Header.Set("Content-Type", "application/json")
@@ -421,7 +421,7 @@ func TestDeleteUserUrlsThenGetGone(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	authMW := middleware.AuthMiddleware{SecretKey: "secretkey"}
 	r := chi.NewRouter()
@@ -460,7 +460,7 @@ func TestGetUserUrlsNoCookieSetsNewCookie(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	authMW := middleware.AuthMiddleware{SecretKey: "secretkey"}
 	r := chi.NewRouter()
@@ -490,7 +490,7 @@ func TestHandlePostJsonWrongHeader(t *testing.T) {
 	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
 	repo, _ := memory.NewMemoryLinkRepository()
 	serv := service.NewLinkService(context.Background(), repo, conf)
-	hand := NewLinkHandler(serv)
+	hand := NewLinkHandler(serv, nil)
 
 	originalLink := "example.com"
 

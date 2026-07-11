@@ -66,6 +66,9 @@ func newCompressReader(r io.ReadCloser) (*compressReader, error) {
 	}, nil
 }
 
+// WithCompress — HTTP-мидлварь, которая прозрачно сжимает ответы gzip-ом,
+// если клиент объявляет поддержку gzip и Content-Type равен application/json или text/html,
+// а также распаковывает gzip-сжатые тела входящих запросов.
 func WithCompress(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ow := w
