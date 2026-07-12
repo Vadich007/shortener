@@ -21,12 +21,15 @@ type PostgresLinkRepository struct {
 
 func NewPostrgesLinkRepository(conf config.Config) (*PostgresLinkRepository, error) {
 	db, err := sql.Open("pgx", conf.DatabaseDsn)
+	if err != nil {
+		return nil, err
+	}
 
 	if err := runMigrations(db); err != nil {
 		return nil, err
 	}
 
-	return &PostgresLinkRepository{db: db}, err
+	return &PostgresLinkRepository{db: db}, nil
 }
 
 func runMigrations(db *sql.DB) error {
