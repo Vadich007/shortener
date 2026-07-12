@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -18,7 +19,29 @@ import (
 
 var sugar zap.SugaredLogger
 
+// Значения заполняются линкером через -ldflags при сборке.
+var (
+	buildVersion string
+	buildDate    string
+	buildCommit  string
+)
+
+// printBuildInfo выводит информацию о сборке в stdout, подставляя "N/A" для незаполненных значений.
+func printBuildInfo() {
+	printValueOrNA := func(label, value string) {
+		if value == "" {
+			value = "N/A"
+		}
+		fmt.Printf("%s: %s\n", label, value)
+	}
+	printValueOrNA("Build version", buildVersion)
+	printValueOrNA("Build date", buildDate)
+	printValueOrNA("Build commit", buildCommit)
+}
+
 func main() {
+	printBuildInfo()
+
 	logger, err := zap.NewDevelopment()
 	if err != nil {
 		panic(err)
