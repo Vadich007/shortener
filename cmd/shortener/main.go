@@ -28,15 +28,17 @@ var (
 
 // printBuildInfo выводит информацию о сборке в stdout, подставляя "N/A" для незаполненных значений.
 func printBuildInfo() {
-	printValueOrNA := func(label, value string) {
-		if value == "" {
-			value = "N/A"
-		}
-		fmt.Printf("%s: %s\n", label, value)
-	}
 	printValueOrNA("Build version", buildVersion)
 	printValueOrNA("Build date", buildDate)
 	printValueOrNA("Build commit", buildCommit)
+}
+
+// printValueOrNA выводит строку "label: value", подставляя "N/A" вместо пустого value.
+func printValueOrNA(label, value string) {
+	if value == "" {
+		value = "N/A"
+	}
+	fmt.Printf("%s: %s\n", label, value)
 }
 
 func main() {

@@ -25,6 +25,7 @@ import (
 	"strings"
 	"text/template"
 
+	"golang.org/x/mod/modfile"
 	"golang.org/x/tools/imports"
 )
 
@@ -158,13 +159,14 @@ func findModule(start string) (modPath, modDir string, err error) {
 	for {
 		gomod := filepath.Join(dir, "go.mod")
 		if data, readErr := os.ReadFile(gomod); readErr == nil {
-			for _, line := range strings.Split(string(data), "\n") {
-				line = strings.TrimSpace(line)
-				if strings.HasPrefix(line, "module ") {
-					return strings.TrimSpace(strings.TrimPrefix(line, "module")), dir, nil
-				}
+			mf, parseErr := modfile.ParseLax(gomod, data, nil)
+			if parseErr != nil {
+				return "", "", fmt.Errorf("%s: %w", gomod, parseErr)
 			}
-			return "", "", fmt.Errorf("%s: module directive not found", gomod)
+			if mf.Module == nil {
+				return "", "", fmt.Errorf("%s: module directive not found", gomod)
+			}
+			return mf.Module.Mod.Path, dir, nil
 		}
 
 		parent := filepath.Dir(dir)
@@ -188,7 +190,7 @@ func collectPackages(root, modDir, modPath string) ([]*pkgUnit, error) {
 			return nil
 		}
 		base := d.Name()
-		if base != "." && (dirsToSkip[base] || (strings.HasPrefix(base, ".") && base != ".")) {
+		if base != "." && (dirsToSkip[base] || strings.HasPrefix(base, ".")) {
 			return filepath.SkipDir
 		}
 
