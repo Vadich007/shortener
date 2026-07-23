@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net/http"
 	"os/signal"
@@ -13,6 +14,7 @@ import (
 	"github.com/Vadich007/shortener/internal/handler/middleware"
 	"github.com/Vadich007/shortener/internal/repository/factory"
 	"github.com/Vadich007/shortener/internal/service"
+	"github.com/Vadich007/shortener/pkg/certgen"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 )
@@ -101,7 +103,23 @@ func main() {
 	r.Get("/api/user/urls", hand.GetUserUrls)
 	r.Delete("/api/user/urls", hand.DeleteUserUrls)
 
-	if err := http.ListenAndServe(conf.ServerAddress, r); err != nil {
-		sugar.Fatalw(err.Error(), "event", "start server")
+	server := &http.Server{
+		Addr:    conf.ServerAddress,
+		Handler: r,
+	}
+
+	if conf.EnableHTTPS {
+		cert, err := certgen.GenerateSelfSignedCert()
+		if err != nil {
+			sugar.Fatalw(err.Error(), "event", "generate self-signed certificate")
+		}
+		server.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
+		if err := server.ListenAndServeTLS("", ""); err != nil {
+			sugar.Fatalw(err.Error(), "event", "start server")
+		}
+	} else {
+		if err := server.ListenAndServe(); err != nil {
+			sugar.Fatalw(err.Error(), "event", "start server")
+		}
 	}
 }

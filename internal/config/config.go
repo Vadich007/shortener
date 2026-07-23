@@ -2,6 +2,8 @@
 package config
 
 import (
+	"strconv"
+
 	"github.com/Vadich007/shortener/internal/config/env"
 	"github.com/Vadich007/shortener/internal/config/flags"
 )
@@ -13,6 +15,7 @@ type Config struct {
 	FileStoragePath string
 	DatabaseDsn     string
 	SecretKey       string
+	EnableHTTPS     bool
 	AuditFile       string
 	AuditURL        string
 }
@@ -26,6 +29,12 @@ func GetConfig() Config {
 	fileStoragePath := env.FileStoragePath
 	databaseDsn := env.DatabaseDsn
 	secretKey := env.SecretKey
+	auditURL := env.AuditURL
+	auditFile := env.AuditFile
+	var enableHTTPS bool
+	if parsed, err := strconv.ParseBool(env.EnableHTTPS); err == nil {
+		enableHTTPS = parsed
+	}
 
 	flag := flags.ProcessingFlags()
 
@@ -49,12 +58,14 @@ func GetConfig() Config {
 		secretKey = flag.S
 	}
 
-	auditFile := env.AuditFile
+	if env.EnableHTTPS == "" {
+		enableHTTPS = flag.E
+	}
+
 	if auditFile == "" {
 		auditFile = flag.AuditFile
 	}
 
-	auditURL := env.AuditURL
 	if auditURL == "" {
 		auditURL = flag.AuditURL
 	}
@@ -65,6 +76,7 @@ func GetConfig() Config {
 		FileStoragePath: fileStoragePath,
 		DatabaseDsn:     databaseDsn,
 		SecretKey:       secretKey,
+		EnableHTTPS:     enableHTTPS,
 		AuditFile:       auditFile,
 		AuditURL:        auditURL,
 	}
