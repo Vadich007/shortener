@@ -53,7 +53,10 @@ func main() {
 	defer logger.Sync()
 
 	sugar = *logger.Sugar()
-	conf := config.GetConfig()
+	conf, err := config.GetConfig()
+	if err != nil {
+		panic(err)
+	}
 	repo, err := factory.GetRepository(conf)
 	if err != nil {
 		panic(err)

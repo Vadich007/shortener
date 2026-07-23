@@ -13,6 +13,7 @@ type Env struct {
 	EnableHTTPS     string
 	AuditFile       string
 	AuditURL        string
+	Config          string
 }
 
 func GetEnv() Env {
@@ -25,5 +26,6 @@ func GetEnv() Env {
 		EnableHTTPS:     os.Getenv("ENABLE_HTTPS"),
 		AuditFile:       os.Getenv("AUDIT_FILE"),
 		AuditURL:        os.Getenv("AUDIT_URL"),
+		Config:          os.Getenv("CONFIG"),
 	}
 }

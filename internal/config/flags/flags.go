@@ -11,9 +11,14 @@ type Flags struct {
 	E         bool
 	AuditFile string
 	AuditURL  string
+	Config    string
 }
 
-func ProcessingFlags() Flags {
+// ProcessingFlags разбирает флаги командной строки и дополнительно возвращает
+// множество имён флагов, заданных пользователем явно. Это нужно, чтобы отличить
+// флаг со значением по умолчанию от значения, которое должно быть переопределено
+// более низкоприоритетным источником конфигурации (файлом конфигурации).
+func ProcessingFlags() (Flags, map[string]bool) {
 	f := Flags{}
 	flag.StringVar(&f.A, "a", "localhost:8080", "HTTP server address")
 	flag.StringVar(&f.B, "b", "http://localhost:8080", "base address")
@@ -23,6 +28,14 @@ func ProcessingFlags() Flags {
 	flag.BoolVar(&f.E, "e", false, "enable HTTPS")
 	flag.StringVar(&f.AuditFile, "audit-file", "", "audit log file path")
 	flag.StringVar(&f.AuditURL, "audit-url", "", "audit remote server URL")
+	flag.StringVar(&f.Config, "c", "", "config file path")
+	flag.StringVar(&f.Config, "config", "", "config file path")
 	flag.Parse()
-	return f
+
+	set := make(map[string]bool)
+	flag.Visit(func(fl *flag.Flag) {
+		set[fl.Name] = true
+	})
+
+	return f, set
 }
