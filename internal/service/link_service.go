@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/Vadich007/shortener/internal/config"
@@ -21,6 +22,8 @@ type LinkService struct {
 	conf       config.Config
 	basePrefix string
 	deleteCh   chan deleteTask
+	wg         sync.WaitGroup
+	done       chan struct{}
 }
 
 // NewLinkService создаёт LinkService и запускает фоновый воркер для обработки удалений.
@@ -30,9 +33,17 @@ func NewLinkService(ctx context.Context, r repository.LinkRepository, conf confi
 		conf:       conf,
 		basePrefix: conf.BaseURL + "/",
 		deleteCh:   make(chan deleteTask, 1024),
+		done:       make(chan struct{}),
 	}
 	go s.flushDeletes(ctx)
 	return s
+}
+
+// Shutdown блокируется до полного завершения фонового воркера удаления,
+// гарантируя, что все накопленные, но ещё не сохранённые изменения будут
+// записаны в хранилище перед остановкой сервиса.
+func (s *LinkService) Shutdown() {
+	<-s.done
 }
 
 // GetLink возвращает оригинальный URL, хранящийся под заданным коротким идентификатором.
@@ -82,8 +93,11 @@ func (s *LinkService) GetUserUrls(userID int) ([]model.UserURLResponse, error) {
 
 // DeleteURLs принимает список коротких идентификаторов и асинхронно помечает их удалёнными.
 // Каждый запрос порождает горутину, которая проталкивает задачи в общий deleteCh (паттерн fanIn).
+// Горутина регистрируется в wg, чтобы при остановке сервиса можно было дождаться её завершения.
 func (s *LinkService) DeleteURLs(userID int, shortURLs []string) {
+	s.wg.Add(1)
 	go func() {
+		defer s.wg.Done()
 		for _, u := range shortURLs {
 			s.deleteCh <- deleteTask{userID: userID, shortURL: u}
 		}
@@ -91,7 +105,11 @@ func (s *LinkService) DeleteURLs(userID int, shortURLs []string) {
 }
 
 // flushDeletes — единственный потребитель deleteCh. Накапливает задачи и батчами отправляет в репозиторий.
+// При отмене ctx воркер дожидается завершения всех горутин-отправителей (wg.Wait), забирает всё,
+// что осталось в канале, и сбрасывает накопленный батч в хранилище перед выходом, не теряя данные.
 func (s *LinkService) flushDeletes(ctx context.Context) {
+	defer close(s.done)
+
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 
@@ -99,6 +117,9 @@ func (s *LinkService) flushDeletes(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			s.wg.Wait()
+			batch = append(batch, drainDeleteCh(s.deleteCh)...)
+			s.flushBatch(batch)
 			return
 		case task := <-s.deleteCh:
 			batch = append(batch, task)
@@ -106,14 +127,35 @@ func (s *LinkService) flushDeletes(ctx context.Context) {
 			if len(batch) == 0 {
 				continue
 			}
-			byUser := make(map[int][]string)
-			for _, t := range batch {
-				byUser[t.userID] = append(byUser[t.userID], t.shortURL)
-			}
-			for uid, urls := range byUser {
-				s.repository.DeleteURLsBatch(uid, urls)
-			}
+			s.flushBatch(batch)
 			batch = batch[:0]
 		}
+	}
+}
+
+// drainDeleteCh неблокирующе вычитывает из канала все накопившиеся задачи.
+func drainDeleteCh(ch chan deleteTask) []deleteTask {
+	var tasks []deleteTask
+	for {
+		select {
+		case t := <-ch:
+			tasks = append(tasks, t)
+		default:
+			return tasks
+		}
+	}
+}
+
+// flushBatch группирует задачи по пользователю и сохраняет их в репозитории.
+func (s *LinkService) flushBatch(batch []deleteTask) {
+	if len(batch) == 0 {
+		return
+	}
+	byUser := make(map[int][]string)
+	for _, t := range batch {
+		byUser[t.userID] = append(byUser[t.userID], t.shortURL)
+	}
+	for uid, urls := range byUser {
+		s.repository.DeleteURLsBatch(uid, urls)
 	}
 }

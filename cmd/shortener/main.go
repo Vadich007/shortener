@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Vadich007/shortener/internal/audit"
 	"github.com/Vadich007/shortener/internal/config"
@@ -18,6 +20,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 )
+
+// shutdownTimeout — максимальное время ожидания завершения незакрытых запросов при остановке сервера.
+const shutdownTimeout = 30 * time.Second
 
 var sugar zap.SugaredLogger
 
@@ -62,7 +67,7 @@ func main() {
 		panic(err)
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
 	defer cancel()
 
 	serv := service.NewLinkService(ctx, repo, conf)
@@ -111,18 +116,40 @@ func main() {
 		Handler: r,
 	}
 
+	serverErr := make(chan error, 1)
 	if conf.EnableHTTPS {
 		cert, err := certgen.GenerateSelfSignedCert()
 		if err != nil {
 			sugar.Fatalw(err.Error(), "event", "generate self-signed certificate")
 		}
 		server.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
-		if err := server.ListenAndServeTLS("", ""); err != nil {
+		go func() {
+			serverErr <- server.ListenAndServeTLS("", "")
+		}()
+	} else {
+		go func() {
+			serverErr <- server.ListenAndServe()
+		}()
+	}
+
+	select {
+	case err := <-serverErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			sugar.Fatalw(err.Error(), "event", "start server")
 		}
-	} else {
-		if err := server.ListenAndServe(); err != nil {
-			sugar.Fatalw(err.Error(), "event", "start server")
+	case <-ctx.Done():
+		sugar.Infow("stop signal received, server shutdown is starting")
+
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer shutdownCancel()
+
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			sugar.Errorw(err.Error(), "event", "shutdown server")
 		}
 	}
+
+	// Дожидаемся сохранения всех накопленных, но ещё не записанных в хранилище данных.
+	serv.Shutdown()
+
+	sugar.Infow("shutdown server")
 }
