@@ -10,8 +10,10 @@ type Env struct {
 	FileStoragePath string
 	DatabaseDsn     string
 	SecretKey       string
+	EnableHTTPS     string
 	AuditFile       string
 	AuditURL        string
+	Config          string
 }
 
 func GetEnv() Env {
@@ -21,7 +23,9 @@ func GetEnv() Env {
 		FileStoragePath: os.Getenv("FILE_STORAGE_PATH"),
 		DatabaseDsn:     os.Getenv("DATABASE_DSN"),
 		SecretKey:       os.Getenv("SECRET_KEY"),
+		EnableHTTPS:     os.Getenv("ENABLE_HTTPS"),
 		AuditFile:       os.Getenv("AUDIT_FILE"),
 		AuditURL:        os.Getenv("AUDIT_URL"),
+		Config:          os.Getenv("CONFIG"),
 	}
 }

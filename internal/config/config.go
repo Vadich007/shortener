@@ -1,8 +1,11 @@
-// Package config обеспечивает загрузку конфигурации из переменных окружения и флагов CLI.
+// Package config обеспечивает загрузку конфигурации из переменных окружения, флагов CLI и JSON-файла.
 package config
 
 import (
+	"strconv"
+
 	"github.com/Vadich007/shortener/internal/config/env"
+	"github.com/Vadich007/shortener/internal/config/file"
 	"github.com/Vadich007/shortener/internal/config/flags"
 )
 
@@ -13,50 +16,46 @@ type Config struct {
 	FileStoragePath string
 	DatabaseDsn     string
 	SecretKey       string
+	EnableHTTPS     bool
 	AuditFile       string
 	AuditURL        string
 }
 
-// GetConfig загружает конфигурацию из переменных окружения и флагов командной строки.
-// Переменные окружения имеют приоритет над флагами.
-func GetConfig() Config {
+// GetConfig загружает конфигурацию из переменных окружения, флагов командной строки
+// и JSON-файла конфигурации. Приоритет источников:
+// переменные окружения > флаги командной строки > файл конфигурации > значения по умолчанию.
+// Ошибка возвращается только если путь к файлу конфигурации задан, но файл
+// не удалось прочитать или разобрать.
+func GetConfig() (Config, error) {
 	env := env.GetEnv()
-	serverAddress := env.ServerAddress
-	baseURL := env.BaseURL
-	fileStoragePath := env.FileStoragePath
-	databaseDsn := env.DatabaseDsn
-	secretKey := env.SecretKey
+	flag, flagSet := flags.ParseFlags()
 
-	flag := flags.ProcessingFlags()
-
-	if serverAddress == "" {
-		serverAddress = flag.A
+	configPath := env.Config
+	if configPath == "" {
+		configPath = flag.Config
+	}
+	fileConf, err := file.GetFileConfig(configPath)
+	if err != nil {
+		return Config{}, err
 	}
 
-	if baseURL == "" {
-		baseURL = flag.B
-	}
+	serverAddress := resolveString(env.ServerAddress, flag.A, flagSet["a"], fileConf.ServerAddress)
+	baseURL := resolveString(env.BaseURL, flag.B, flagSet["b"], fileConf.BaseURL)
+	fileStoragePath := resolveString(env.FileStoragePath, flag.F, flagSet["f"], fileConf.FileStoragePath)
+	databaseDsn := resolveString(env.DatabaseDsn, flag.D, flagSet["d"], fileConf.DatabaseDsn)
+	secretKey := resolveString(env.SecretKey, flag.S, flagSet["s"], fileConf.SecretKey)
+	auditFile := resolveString(env.AuditFile, flag.AuditFile, flagSet["audit-file"], fileConf.AuditFile)
+	auditURL := resolveString(env.AuditURL, flag.AuditURL, flagSet["audit-url"], fileConf.AuditURL)
 
-	if fileStoragePath == "" {
-		fileStoragePath = flag.F
-	}
-
-	if databaseDsn == "" {
-		databaseDsn = flag.D
-	}
-
-	if secretKey == "" {
-		secretKey = flag.S
-	}
-
-	auditFile := env.AuditFile
-	if auditFile == "" {
-		auditFile = flag.AuditFile
-	}
-
-	auditURL := env.AuditURL
-	if auditURL == "" {
-		auditURL = flag.AuditURL
+	var enableHTTPS bool
+	if parsed, err := strconv.ParseBool(env.EnableHTTPS); err == nil {
+		enableHTTPS = parsed
+	} else if flagSet["e"] {
+		enableHTTPS = flag.E
+	} else if fileConf.EnableHTTPS != nil {
+		enableHTTPS = *fileConf.EnableHTTPS
+	} else {
+		enableHTTPS = flag.E
 	}
 
 	return Config{
@@ -65,7 +64,22 @@ func GetConfig() Config {
 		FileStoragePath: fileStoragePath,
 		DatabaseDsn:     databaseDsn,
 		SecretKey:       secretKey,
+		EnableHTTPS:     enableHTTPS,
 		AuditFile:       auditFile,
 		AuditURL:        auditURL,
+	}, nil
+}
+
+// resolveString выбирает значение строкового параметра конфигурации согласно приоритету.
+func resolveString(envValue, flagValue string, flagSet bool, fileValue *string) string {
+	if envValue != "" {
+		return envValue
 	}
+	if flagSet {
+		return flagValue
+	}
+	if fileValue != nil {
+		return *fileValue
+	}
+	return flagValue
 }
