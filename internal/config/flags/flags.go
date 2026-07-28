@@ -14,11 +14,11 @@ type Flags struct {
 	Config    string
 }
 
-// ProcessingFlags разбирает флаги командной строки и дополнительно возвращает
+// ParseFlags разбирает флаги командной строки и дополнительно возвращает
 // множество имён флагов, заданных пользователем явно. Это нужно, чтобы отличить
 // флаг со значением по умолчанию от значения, которое должно быть переопределено
 // более низкоприоритетным источником конфигурации (файлом конфигурации).
-func ProcessingFlags() (Flags, map[string]bool) {
+func ParseFlags() (Flags, map[string]bool) {
 	f := Flags{}
 	flag.StringVar(&f.A, "a", "localhost:8080", "HTTP server address")
 	flag.StringVar(&f.B, "b", "http://localhost:8080", "base address")

@@ -28,7 +28,7 @@ type Config struct {
 // не удалось прочитать или разобрать.
 func GetConfig() (Config, error) {
 	env := env.GetEnv()
-	flag, flagSet := flags.ProcessingFlags()
+	flag, flagSet := flags.ParseFlags()
 
 	configPath := env.Config
 	if configPath == "" {
@@ -39,60 +39,13 @@ func GetConfig() (Config, error) {
 		return Config{}, err
 	}
 
-	serverAddress := env.ServerAddress
-	if serverAddress == "" {
-		if flagSet["a"] {
-			serverAddress = flag.A
-		} else if fileConf.ServerAddress != nil {
-			serverAddress = *fileConf.ServerAddress
-		} else {
-			serverAddress = flag.A
-		}
-	}
-
-	baseURL := env.BaseURL
-	if baseURL == "" {
-		if flagSet["b"] {
-			baseURL = flag.B
-		} else if fileConf.BaseURL != nil {
-			baseURL = *fileConf.BaseURL
-		} else {
-			baseURL = flag.B
-		}
-	}
-
-	fileStoragePath := env.FileStoragePath
-	if fileStoragePath == "" {
-		if flagSet["f"] {
-			fileStoragePath = flag.F
-		} else if fileConf.FileStoragePath != nil {
-			fileStoragePath = *fileConf.FileStoragePath
-		} else {
-			fileStoragePath = flag.F
-		}
-	}
-
-	databaseDsn := env.DatabaseDsn
-	if databaseDsn == "" {
-		if flagSet["d"] {
-			databaseDsn = flag.D
-		} else if fileConf.DatabaseDsn != nil {
-			databaseDsn = *fileConf.DatabaseDsn
-		} else {
-			databaseDsn = flag.D
-		}
-	}
-
-	secretKey := env.SecretKey
-	if secretKey == "" {
-		if flagSet["s"] {
-			secretKey = flag.S
-		} else if fileConf.SecretKey != nil {
-			secretKey = *fileConf.SecretKey
-		} else {
-			secretKey = flag.S
-		}
-	}
+	serverAddress := resolveString(env.ServerAddress, flag.A, flagSet["a"], fileConf.ServerAddress)
+	baseURL := resolveString(env.BaseURL, flag.B, flagSet["b"], fileConf.BaseURL)
+	fileStoragePath := resolveString(env.FileStoragePath, flag.F, flagSet["f"], fileConf.FileStoragePath)
+	databaseDsn := resolveString(env.DatabaseDsn, flag.D, flagSet["d"], fileConf.DatabaseDsn)
+	secretKey := resolveString(env.SecretKey, flag.S, flagSet["s"], fileConf.SecretKey)
+	auditFile := resolveString(env.AuditFile, flag.AuditFile, flagSet["audit-file"], fileConf.AuditFile)
+	auditURL := resolveString(env.AuditURL, flag.AuditURL, flagSet["audit-url"], fileConf.AuditURL)
 
 	var enableHTTPS bool
 	if parsed, err := strconv.ParseBool(env.EnableHTTPS); err == nil {
@@ -105,28 +58,6 @@ func GetConfig() (Config, error) {
 		enableHTTPS = flag.E
 	}
 
-	auditFile := env.AuditFile
-	if auditFile == "" {
-		if flagSet["audit-file"] {
-			auditFile = flag.AuditFile
-		} else if fileConf.AuditFile != nil {
-			auditFile = *fileConf.AuditFile
-		} else {
-			auditFile = flag.AuditFile
-		}
-	}
-
-	auditURL := env.AuditURL
-	if auditURL == "" {
-		if flagSet["audit-url"] {
-			auditURL = flag.AuditURL
-		} else if fileConf.AuditURL != nil {
-			auditURL = *fileConf.AuditURL
-		} else {
-			auditURL = flag.AuditURL
-		}
-	}
-
 	return Config{
 		ServerAddress:   serverAddress,
 		BaseURL:         baseURL,
@@ -137,4 +68,18 @@ func GetConfig() (Config, error) {
 		AuditFile:       auditFile,
 		AuditURL:        auditURL,
 	}, nil
+}
+
+// resolveString выбирает значение строкового параметра конфигурации согласно приоритету.
+func resolveString(envValue, flagValue string, flagSet bool, fileValue *string) string {
+	if envValue != "" {
+		return envValue
+	}
+	if flagSet {
+		return flagValue
+	}
+	if fileValue != nil {
+		return *fileValue
+	}
+	return flagValue
 }

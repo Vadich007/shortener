@@ -116,21 +116,22 @@ func main() {
 		Handler: r,
 	}
 
-	serverErr := make(chan error, 1)
 	if conf.EnableHTTPS {
 		cert, err := certgen.GenerateSelfSignedCert()
 		if err != nil {
 			sugar.Fatalw(err.Error(), "event", "generate self-signed certificate")
 		}
 		server.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
-		go func() {
-			serverErr <- server.ListenAndServeTLS("", "")
-		}()
-	} else {
-		go func() {
-			serverErr <- server.ListenAndServe()
-		}()
 	}
+
+	serverErr := make(chan error, 1)
+	go func() {
+		if conf.EnableHTTPS {
+			serverErr <- server.ListenAndServeTLS("", "")
+		} else {
+			serverErr <- server.ListenAndServe()
+		}
+	}()
 
 	select {
 	case err := <-serverErr:
