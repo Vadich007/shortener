@@ -24,6 +24,7 @@ type LinkService struct {
 	deleteCh   chan deleteTask
 	wg         sync.WaitGroup
 	done       chan struct{}
+	stop       chan struct{}
 }
 
 // NewLinkService создаёт LinkService и запускает фоновый воркер для обработки удалений.
@@ -34,6 +35,7 @@ func NewLinkService(ctx context.Context, r repository.LinkRepository, conf confi
 		basePrefix: conf.BaseURL + "/",
 		deleteCh:   make(chan deleteTask, 1024),
 		done:       make(chan struct{}),
+		stop:       make(chan struct{}),
 	}
 	go s.flushDeletes(ctx)
 	return s
@@ -99,7 +101,11 @@ func (s *LinkService) DeleteURLs(userID int, shortURLs []string) {
 	go func() {
 		defer s.wg.Done()
 		for _, u := range shortURLs {
-			s.deleteCh <- deleteTask{userID: userID, shortURL: u}
+			select {
+			case s.deleteCh <- deleteTask{userID: userID, shortURL: u}:
+			case <-s.stop:
+				return
+			}
 		}
 	}()
 }
@@ -117,6 +123,7 @@ func (s *LinkService) flushDeletes(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			close(s.stop)
 			s.wg.Wait()
 			batch = append(batch, drainDeleteCh(s.deleteCh)...)
 			s.flushBatch(batch)
