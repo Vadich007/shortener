@@ -515,3 +515,136 @@ func TestHandlePostJsonWrongHeader(t *testing.T) {
 	assert.Equal(t, resp.StatusCode, http.StatusUnprocessableEntity)
 	assert.Equal(t, string(actual), "Unprocessable entity\n")
 }
+
+func TestGetStatsEmpty(t *testing.T) {
+	Fixture(t)
+	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
+	repo, _ := memory.NewMemoryLinkRepository()
+	serv := service.NewLinkService(context.Background(), repo, conf)
+	hand := NewLinkHandler(serv, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/internal/stats", nil)
+	w := httptest.NewRecorder()
+
+	hand.GetStats(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "application/json", resp.Header.Get("Content-Type"))
+
+	var stats model.StatsResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stats))
+	assert.Equal(t, 0, stats.URLs)
+	assert.Equal(t, 0, stats.Users)
+}
+
+func TestGetStatsCountsUrlsAndUsers(t *testing.T) {
+	Fixture(t)
+	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
+	repo, _ := memory.NewMemoryLinkRepository()
+	serv := service.NewLinkService(context.Background(), repo, conf)
+	hand := NewLinkHandler(serv, nil)
+
+	serv.AddLink("https://first.com", 1)
+	serv.AddLink("https://second.com", 1)
+	serv.AddLink("https://third.com", 2)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/internal/stats", nil)
+	w := httptest.NewRecorder()
+
+	hand.GetStats(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var stats model.StatsResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stats))
+	assert.Equal(t, 3, stats.URLs)
+	assert.Equal(t, 2, stats.Users)
+}
+
+func TestGetStatsIgnoresDeletedUrls(t *testing.T) {
+	Fixture(t)
+	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
+	repo, _ := memory.NewMemoryLinkRepository()
+	serv := service.NewLinkService(context.Background(), repo, conf)
+	hand := NewLinkHandler(serv, nil)
+
+	repo.AddLink("abc123", "https://example.com", 1)
+	repo.AddLink("def456", "https://example.org", 2)
+	repo.DeleteURLsBatch(2, []string{"def456"})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/internal/stats", nil)
+	w := httptest.NewRecorder()
+
+	hand.GetStats(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	var stats model.StatsResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stats))
+	assert.Equal(t, 1, stats.URLs)
+	assert.Equal(t, 1, stats.Users)
+}
+
+func TestGetStatsForbiddenWithoutTrustedSubnet(t *testing.T) {
+	Fixture(t)
+	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
+	repo, _ := memory.NewMemoryLinkRepository()
+	serv := service.NewLinkService(context.Background(), repo, conf)
+	hand := NewLinkHandler(serv, nil)
+
+	subnetMW, err := middleware.NewTrustedSubnetMiddleware("")
+	require.NoError(t, err)
+
+	r := chi.NewRouter()
+	r.With(subnetMW.Handle).Get("/api/internal/stats", hand.GetStats)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/internal/stats", nil)
+	req.Header.Set(middleware.RealIPHeader, "192.168.1.1")
+	w := httptest.NewRecorder()
+
+	r.ServeHTTP(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+}
+
+func TestGetStatsAllowedFromTrustedSubnet(t *testing.T) {
+	Fixture(t)
+	conf := config.Config{ServerAddress: "localhost:8080", BaseURL: "http://localhost:8080", FileStoragePath: storagePath}
+	repo, _ := memory.NewMemoryLinkRepository()
+	serv := service.NewLinkService(context.Background(), repo, conf)
+	hand := NewLinkHandler(serv, nil)
+
+	serv.AddLink("https://example.com", 7)
+
+	subnetMW, err := middleware.NewTrustedSubnetMiddleware("192.168.1.0/24")
+	require.NoError(t, err)
+
+	r := chi.NewRouter()
+	r.With(subnetMW.Handle).Get("/api/internal/stats", hand.GetStats)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/internal/stats", nil)
+	req.Header.Set(middleware.RealIPHeader, "192.168.1.42")
+	w := httptest.NewRecorder()
+
+	r.ServeHTTP(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var stats model.StatsResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&stats))
+	assert.Equal(t, 1, stats.URLs)
+	assert.Equal(t, 1, stats.Users)
+}

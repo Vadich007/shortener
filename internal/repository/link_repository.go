@@ -17,4 +17,6 @@ type LinkRepository interface {
 	GetUserUrls(userID int) ([]model.UserURLResponse, error)
 	// DeleteURLsBatch мягко удаляет указанные короткие ссылки для заданного пользователя.
 	DeleteURLsBatch(userID int, shortURLs []string) error
+	// GetStats возвращает количество сокращённых URL и количество пользователей в сервисе.
+	GetStats() (model.StatsResponse, error)
 }

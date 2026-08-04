@@ -138,6 +138,18 @@ func (r *PostgresLinkRepository) GetUserUrls(userID int) ([]model.UserURLRespons
 	return result, rows.Err()
 }
 
+// GetStats возвращает количество не удалённых ссылок и количество уникальных пользователей.
+func (r *PostgresLinkRepository) GetStats() (model.StatsResponse, error) {
+	row := r.db.QueryRow(
+		"SELECT COUNT(*), COUNT(DISTINCT user_id) FROM links WHERE is_deleted = false",
+	)
+	var stats model.StatsResponse
+	if err := row.Scan(&stats.URLs, &stats.Users); err != nil {
+		return model.StatsResponse{}, err
+	}
+	return stats, nil
+}
+
 func (r *PostgresLinkRepository) DeleteURLsBatch(userID int, shortURLs []string) error {
 	if len(shortURLs) == 0 {
 		return nil

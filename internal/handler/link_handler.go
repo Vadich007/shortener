@@ -189,6 +189,19 @@ func (h *LinkHandler) GetUserUrls(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(urls)
 }
 
+// GetStats возвращает статистику сервиса: количество сокращённых URL и количество
+// пользователей (200 с JSON-объектом) или 500 при ошибке доступа к хранилищу.
+func (h *LinkHandler) GetStats(w http.ResponseWriter, r *http.Request) {
+	stats, err := h.service.GetStats()
+	if err != nil {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(stats)
+}
+
 // DeleteUserUrls помечает переданные короткие ссылки удалёнными для аутентифицированного
 // пользователя (202 Accepted). Удаление выполняется асинхронно.
 func (h *LinkHandler) DeleteUserUrls(w http.ResponseWriter, r *http.Request) {

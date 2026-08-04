@@ -9,6 +9,7 @@ type Flags struct {
 	D         string
 	S         string
 	E         bool
+	T         string
 	AuditFile string
 	AuditURL  string
 	Config    string
@@ -26,6 +27,7 @@ func ParseFlags() (Flags, map[string]bool) {
 	flag.StringVar(&f.D, "d", "", "database address")
 	flag.StringVar(&f.S, "s", "secretkey", "JWT secret key")
 	flag.BoolVar(&f.E, "e", false, "enable HTTPS")
+	flag.StringVar(&f.T, "t", "", "trusted subnet in CIDR notation")
 	flag.StringVar(&f.AuditFile, "audit-file", "", "audit log file path")
 	flag.StringVar(&f.AuditURL, "audit-url", "", "audit remote server URL")
 	flag.StringVar(&f.Config, "c", "", "config file path")

@@ -91,6 +91,10 @@ func main() {
 	hand := handler.NewLinkHandler(serv, notifier)
 	loggingMiddleware := middleware.LoggingMiddleware{Sugar: sugar}
 	authMiddleware := middleware.AuthMiddleware{SecretKey: conf.SecretKey}
+	trustedSubnetMiddleware, err := middleware.NewTrustedSubnetMiddleware(conf.TrustedSubnet)
+	if err != nil {
+		sugar.Fatalw(err.Error(), "event", "parse trusted subnet")
+	}
 
 	sugar.Infow(
 		"Starting server",
@@ -110,6 +114,7 @@ func main() {
 	r.Post("/api/shorten/batch", hand.Batch)
 	r.Get("/api/user/urls", hand.GetUserUrls)
 	r.Delete("/api/user/urls", hand.DeleteUserUrls)
+	r.With(trustedSubnetMiddleware.Handle).Get("/api/internal/stats", hand.GetStats)
 
 	server := &http.Server{
 		Addr:    conf.ServerAddress,

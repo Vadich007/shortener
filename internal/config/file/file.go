@@ -14,6 +14,7 @@ type FileConfig struct {
 	FileStoragePath *string `json:"file_storage_path,omitempty"`
 	DatabaseDsn     *string `json:"database_dsn,omitempty"`
 	SecretKey       *string `json:"secret_key,omitempty"`
+	TrustedSubnet   *string `json:"trusted_subnet,omitempty"`
 	AuditFile       *string `json:"audit_file,omitempty"`
 	AuditURL        *string `json:"audit_url,omitempty"`
 	EnableHTTPS     *bool   `json:"enable_https,omitempty"`

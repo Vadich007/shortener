@@ -130,6 +130,23 @@ func (r *FileLinkRepository) GetUserUrls(userID int) ([]model.UserURLResponse, e
 	return result, nil
 }
 
+// GetStats возвращает количество не удалённых ссылок и количество уникальных пользователей.
+func (r *FileLinkRepository) GetStats() (model.StatsResponse, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	users := make(map[int]struct{})
+	urls := 0
+	for _, record := range r.m {
+		if record.DeletedFlag {
+			continue
+		}
+		urls++
+		users[record.UserID] = struct{}{}
+	}
+	return model.StatsResponse{URLs: urls, Users: len(users)}, nil
+}
+
 func (r *FileLinkRepository) DeleteURLsBatch(userID int, shortURLs []string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
