@@ -5,31 +5,34 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strconv"
 
 	"github.com/Vadich007/shortener/internal/audit"
 	"github.com/Vadich007/shortener/internal/handler/middleware"
 	"github.com/Vadich007/shortener/internal/model"
 	"github.com/Vadich007/shortener/internal/service"
+	"github.com/Vadich007/shortener/internal/usecase"
 	"github.com/go-chi/chi/v5"
 )
 
 // LinkHandler объединяет HTTP-хендлеры эндпоинтов сервиса сокращения URL.
+// Хендлеры — тонкие фасады: разбирают запрос, делегируют работу общему слою
+// usecase (либо напрямую сервису) и переводят результат в HTTP-коды.
 type LinkHandler struct {
-	service  service.Service
-	notifier *audit.Notifier
+	service service.Service
+	useCase *usecase.LinkUseCase
 }
 
 // NewLinkHandler создаёт LinkHandler с заданным сервисом и необязательным аудит-нотификатором.
 func NewLinkHandler(service service.Service, notifier *audit.Notifier) *LinkHandler {
-	return &LinkHandler{service: service, notifier: notifier}
+	return &LinkHandler{service: service, useCase: usecase.NewLinkUseCase(service, notifier)}
 }
 
 // HandleGet разрешает короткую ссылку и перенаправляет клиента на оригинальный URL (307).
 // Возвращает 410 Gone, если ссылка удалена, или 400 Bad Request при прочих ошибках.
 func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 	shortedLink := chi.URLParam(r, "shortedLink")
-	originalLink, err := h.service.GetLink(shortedLink)
+	userID, _ := middleware.GetUserIDFromContext(r.Context())
+	originalLink, err := h.useCase.ExpandURL(shortedLink, userID)
 	if err != nil {
 		var deletedErr *model.LinkDeletedError
 		if errors.As(err, &deletedErr) {
@@ -38,10 +41,6 @@ func (h *LinkHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Bad request", http.StatusBadRequest)
 		}
 		return
-	}
-	userID, _ := middleware.GetUserIDFromContext(r.Context())
-	if h.notifier != nil {
-		h.notifier.Notify(audit.NewEvent(audit.ActionFollow, strconv.Itoa(userID), originalLink))
 	}
 	w.Header().Set("Location", originalLink)
 	w.WriteHeader(http.StatusTemporaryRedirect)
@@ -62,13 +61,10 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID, _ := middleware.GetUserIDFromContext(r.Context())
-	shortedLink, err := h.service.AddLink(bodyString, userID)
+	shortedLink, err := h.useCase.ShortenURL(bodyString, userID)
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
-			if h.notifier != nil {
-				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
-			}
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(shortedLink))
 		} else {
@@ -77,9 +73,6 @@ func (h *LinkHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.notifier != nil {
-		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), bodyString))
-	}
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte(shortedLink))
 }
@@ -101,7 +94,7 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userID, _ := middleware.GetUserIDFromContext(r.Context())
-	shortedLink, err := h.service.AddLink(req.URL, userID)
+	shortedLink, err := h.useCase.ShortenURL(req.URL, userID)
 
 	resp := model.Response{
 		Result: shortedLink,
@@ -111,9 +104,6 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
-			if h.notifier != nil {
-				h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
-			}
 			w.WriteHeader(http.StatusConflict)
 			json.NewEncoder(w).Encode(resp)
 		} else {
@@ -122,9 +112,6 @@ func (h *LinkHandler) HandlePostJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.notifier != nil {
-		h.notifier.Notify(audit.NewEvent(audit.ActionShorten, strconv.Itoa(userID), req.URL))
-	}
 	w.WriteHeader(http.StatusCreated)
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		http.Error(w, "Bad request", http.StatusBadRequest)
@@ -175,7 +162,7 @@ func (h *LinkHandler) Batch(w http.ResponseWriter, r *http.Request) {
 // (200 с JSON-массивом или 204, если ссылок нет).
 func (h *LinkHandler) GetUserUrls(w http.ResponseWriter, r *http.Request) {
 	userID, _ := middleware.GetUserIDFromContext(r.Context())
-	urls, err := h.service.GetUserUrls(userID)
+	urls, err := h.useCase.ListUserURLs(userID)
 	if err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return

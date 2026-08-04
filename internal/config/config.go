@@ -12,6 +12,7 @@ import (
 // Config содержит все параметры времени выполнения сервиса сокращения URL.
 type Config struct {
 	ServerAddress   string
+	GRPCAddress     string
 	BaseURL         string
 	FileStoragePath string
 	DatabaseDsn     string
@@ -41,6 +42,7 @@ func GetConfig() (Config, error) {
 	}
 
 	serverAddress := resolveString(env.ServerAddress, flag.A, flagSet["a"], fileConf.ServerAddress)
+	grpcAddress := resolveString(env.GRPCAddress, flag.G, flagSet["g"], fileConf.GRPCAddress)
 	baseURL := resolveString(env.BaseURL, flag.B, flagSet["b"], fileConf.BaseURL)
 	fileStoragePath := resolveString(env.FileStoragePath, flag.F, flagSet["f"], fileConf.FileStoragePath)
 	databaseDsn := resolveString(env.DatabaseDsn, flag.D, flagSet["d"], fileConf.DatabaseDsn)
@@ -62,6 +64,7 @@ func GetConfig() (Config, error) {
 
 	return Config{
 		ServerAddress:   serverAddress,
+		GRPCAddress:     grpcAddress,
 		BaseURL:         baseURL,
 		FileStoragePath: fileStoragePath,
 		DatabaseDsn:     databaseDsn,

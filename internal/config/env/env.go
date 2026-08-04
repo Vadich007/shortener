@@ -6,6 +6,7 @@ import (
 
 type Env struct {
 	ServerAddress   string
+	GRPCAddress     string
 	BaseURL         string
 	FileStoragePath string
 	DatabaseDsn     string
@@ -20,6 +21,7 @@ type Env struct {
 func GetEnv() Env {
 	return Env{
 		ServerAddress:   os.Getenv("SERVER_ADDRESS"),
+		GRPCAddress:     os.Getenv("GRPC_ADDRESS"),
 		BaseURL:         os.Getenv("BASE_URL"),
 		FileStoragePath: os.Getenv("FILE_STORAGE_PATH"),
 		DatabaseDsn:     os.Getenv("DATABASE_DSN"),

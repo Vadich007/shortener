@@ -4,6 +4,7 @@ import "flag"
 
 type Flags struct {
 	A         string
+	G         string
 	B         string
 	F         string
 	D         string
@@ -22,6 +23,7 @@ type Flags struct {
 func ParseFlags() (Flags, map[string]bool) {
 	f := Flags{}
 	flag.StringVar(&f.A, "a", "localhost:8080", "HTTP server address")
+	flag.StringVar(&f.G, "g", "localhost:3200", "gRPC server address")
 	flag.StringVar(&f.B, "b", "http://localhost:8080", "base address")
 	flag.StringVar(&f.F, "f", "storage/storage.json", "file storage path")
 	flag.StringVar(&f.D, "d", "", "database address")
