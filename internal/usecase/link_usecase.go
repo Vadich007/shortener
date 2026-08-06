@@ -28,13 +28,17 @@ func NewLinkUseCase(service service.Service, notifier *audit.Notifier) *LinkUseC
 // *model.LinkAlreadyExistError — вызывающая сторона сама решает, как сообщить о дубликате.
 func (u *LinkUseCase) ShortenURL(originalURL string, userID int) (string, error) {
 	shortedLink, err := u.service.AddLink(originalURL, userID)
-
-	var linkAlreadyExistError *model.LinkAlreadyExistError
-	if err == nil || errors.As(err, &linkAlreadyExistError) {
-		u.notify(audit.ActionShorten, userID, originalURL)
+	if err != nil {
+		var linkAlreadyExistError *model.LinkAlreadyExistError
+		if errors.As(err, &linkAlreadyExistError) {
+			return shortedLink, err
+		}
+		return "", err
 	}
 
-	return shortedLink, err
+	u.notify(audit.ActionShorten, userID, originalURL)
+
+	return shortedLink, nil
 }
 
 // ExpandURL возвращает оригинальный URL по короткому идентификатору

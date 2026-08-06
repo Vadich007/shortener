@@ -87,11 +87,17 @@ func TestShortenURLAlreadyExists(t *testing.T) {
 	client := newTestClient(t)
 	ctx := authContext(t, 1)
 
-	_, err := client.ShortenURL(ctx, &pb.URLShortenRequest{Url: "https://practicum.yandex.ru"})
+	const originalURL = "https://practicum.yandex.ru"
+	_, err := client.ShortenURL(ctx, &pb.URLShortenRequest{Url: originalURL})
 	require.NoError(t, err)
 
-	_, err = client.ShortenURL(ctx, &pb.URLShortenRequest{Url: "https://practicum.yandex.ru"})
+	var trailer metadata.MD
+	_, err = client.ShortenURL(ctx, &pb.URLShortenRequest{Url: originalURL}, grpc.Trailer(&trailer))
 	assert.Equal(t, codes.AlreadyExists, status.Code(err))
+
+	existing := trailer.Get(ExistingShortURLMetadataKey)
+	require.Len(t, existing, 1)
+	assert.Equal(t, testBaseURL+"/"+shorter.Shorten(originalURL), existing[0])
 }
 
 func TestExpandURL(t *testing.T) {

@@ -71,6 +71,12 @@ func stopGRPCServer(ctx context.Context, grpcServer *grpc.Server) {
 func main() {
 	printBuildInfo()
 
+	if err := run(); err != nil {
+		sugar.Fatalw(err.Error(), "event", "run server")
+	}
+}
+
+func run() error {
 	logger, err := zap.NewDevelopment()
 	if err != nil {
 		panic(err)
@@ -94,9 +100,9 @@ func main() {
 
 	var observers []audit.Observer
 	if conf.AuditFile != "" {
-		fileObs, err := audit.NewFileObserver(conf.AuditFile)
-		if err != nil {
-			sugar.Fatalw("не удалось открыть audit-файл", "error", err)
+		fileObs, fileErr := audit.NewFileObserver(conf.AuditFile)
+		if fileErr != nil {
+			sugar.Fatalw("не удалось открыть audit-файл", "error", fileErr)
 		}
 		defer fileObs.Close()
 		observers = append(observers, fileObs)
@@ -183,26 +189,30 @@ func main() {
 		serverErr <- grpcServer.Serve(listener)
 	}()
 
+	var runErr error
 	select {
 	case err := <-serverErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, grpc.ErrServerStopped) {
-			sugar.Fatalw(err.Error(), "event", "start server")
+			runErr = err
 		}
+		cancel()
 	case <-ctx.Done():
 		sugar.Infow("stop signal received, server shutdown is starting")
-
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer shutdownCancel()
-
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			sugar.Errorw(err.Error(), "event", "shutdown server")
-		}
-
-		stopGRPCServer(shutdownCtx, grpcServer)
 	}
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer shutdownCancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		sugar.Errorw(err.Error(), "event", "shutdown server")
+	}
+
+	stopGRPCServer(shutdownCtx, grpcServer)
 
 	// Дожидаемся сохранения всех накопленных, но ещё не записанных в хранилище данных.
 	serv.Shutdown()
 
 	sugar.Infow("shutdown server")
+
+	return runErr
 }

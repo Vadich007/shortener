@@ -61,6 +61,34 @@ func TestTrustedSubnetMiddlewareDeniesInvalidIP(t *testing.T) {
 	assert.False(t, called, "next handler must not be called for a malformed X-Real-IP")
 }
 
+func TestTrustedSubnetMiddlewareAllowsIPWithPort(t *testing.T) {
+	status, called := serveWithSubnet(t, "192.168.1.0/24", "192.168.1.15:443")
+
+	assert.Equal(t, http.StatusOK, status)
+	assert.True(t, called, "next handler must be called for a trusted IP with port")
+}
+
+func TestTrustedSubnetMiddlewareAllowsIPv6WithPort(t *testing.T) {
+	status, called := serveWithSubnet(t, "2001:db8::/32", "[2001:db8::1]:443")
+
+	assert.Equal(t, http.StatusOK, status)
+	assert.True(t, called, "next handler must be called for a trusted IPv6 with port")
+}
+
+func TestTrustedSubnetMiddlewareAllowsIPv6WithoutPort(t *testing.T) {
+	status, called := serveWithSubnet(t, "2001:db8::/32", "2001:db8::1")
+
+	assert.Equal(t, http.StatusOK, status)
+	assert.True(t, called, "next handler must be called for a trusted IPv6 without port")
+}
+
+func TestTrustedSubnetMiddlewareDeniesIPWithPortOutsideSubnet(t *testing.T) {
+	status, called := serveWithSubnet(t, "192.168.1.0/24", "10.0.0.1:443")
+
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.False(t, called, "next handler must not be called for an untrusted IP with port")
+}
+
 func TestTrustedSubnetMiddlewareDeniesWhenSubnetIsEmpty(t *testing.T) {
 	status, called := serveWithSubnet(t, "", "192.168.1.15")
 

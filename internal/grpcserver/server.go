@@ -9,10 +9,15 @@ import (
 	"github.com/Vadich007/shortener/internal/pb"
 	"github.com/Vadich007/shortener/internal/service"
 	"github.com/Vadich007/shortener/internal/usecase"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
+
+// ExistingShortURLMetadataKey — ключ trailer-метаданных.
+const ExistingShortURLMetadataKey = "existing-short-url"
 
 // ShortenerServer реализует gRPC-сервис ShortenerService.
 type ShortenerServer struct {
@@ -36,7 +41,10 @@ func (s *ShortenerServer) ShortenURL(ctx context.Context, req *pb.URLShortenRequ
 	if err != nil {
 		var linkAlreadyExistError *model.LinkAlreadyExistError
 		if errors.As(err, &linkAlreadyExistError) {
-			return nil, status.Error(codes.AlreadyExists, shortedLink)
+			if err := grpc.SetTrailer(ctx, metadata.Pairs(ExistingShortURLMetadataKey, shortedLink)); err != nil {
+				return nil, status.Error(codes.Internal, "failed to send existing short url")
+			}
+			return nil, status.Error(codes.AlreadyExists, "url is already shortened")
 		}
 		return nil, status.Error(codes.Internal, "failed to shorten url")
 	}

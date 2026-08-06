@@ -3,6 +3,7 @@ package middleware
 import (
 	"net"
 	"net/http"
+	"strings"
 )
 
 // RealIPHeader — заголовок, из которого берётся IP-адрес клиента при проверке подсети.
@@ -36,7 +37,7 @@ func (m *TrustedSubnetMiddleware) Handle(next http.Handler) http.Handler {
 			return
 		}
 
-		ip := net.ParseIP(r.Header.Get(RealIPHeader))
+		ip := parseRealIP(r.Header.Get(RealIPHeader))
 		if ip == nil || !m.subnet.Contains(ip) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
@@ -44,4 +45,16 @@ func (m *TrustedSubnetMiddleware) Handle(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// parseRealIP разбирает значение заголовка X-Real-IP.
+func parseRealIP(value string) net.IP {
+	value = strings.TrimSpace(value)
+	if ip := net.ParseIP(value); ip != nil {
+		return ip
+	}
+	if host, _, err := net.SplitHostPort(value); err == nil {
+		return net.ParseIP(strings.TrimSpace(host))
+	}
+	return nil
 }
