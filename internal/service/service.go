@@ -17,4 +17,6 @@ type Service interface {
 	GetUserUrls(userID int) ([]model.UserURLResponse, error)
 	// DeleteURLs асинхронно помечает указанные короткие ссылки удалёнными для userID.
 	DeleteURLs(userID int, shortURLs []string)
+	// GetStats возвращает количество сокращённых URL и количество пользователей в сервисе.
+	GetStats() (model.StatsResponse, error)
 }

@@ -93,6 +93,11 @@ func (s *LinkService) GetUserUrls(userID int) ([]model.UserURLResponse, error) {
 	return records, nil
 }
 
+// GetStats делегирует репозиторию сбор статистики сервиса.
+func (s *LinkService) GetStats() (model.StatsResponse, error) {
+	return s.repository.GetStats()
+}
+
 // DeleteURLs принимает список коротких идентификаторов и асинхронно помечает их удалёнными.
 // Каждый запрос порождает горутину, которая проталкивает задачи в общий deleteCh (паттерн fanIn).
 // Горутина регистрируется в wg, чтобы при остановке сервиса можно было дождаться её завершения.

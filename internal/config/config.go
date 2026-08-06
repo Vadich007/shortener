@@ -12,11 +12,13 @@ import (
 // Config содержит все параметры времени выполнения сервиса сокращения URL.
 type Config struct {
 	ServerAddress   string
+	GRPCAddress     string
 	BaseURL         string
 	FileStoragePath string
 	DatabaseDsn     string
 	SecretKey       string
 	EnableHTTPS     bool
+	TrustedSubnet   string
 	AuditFile       string
 	AuditURL        string
 }
@@ -40,10 +42,12 @@ func GetConfig() (Config, error) {
 	}
 
 	serverAddress := resolveString(env.ServerAddress, flag.A, flagSet["a"], fileConf.ServerAddress)
+	grpcAddress := resolveString(env.GRPCAddress, flag.G, flagSet["g"], fileConf.GRPCAddress)
 	baseURL := resolveString(env.BaseURL, flag.B, flagSet["b"], fileConf.BaseURL)
 	fileStoragePath := resolveString(env.FileStoragePath, flag.F, flagSet["f"], fileConf.FileStoragePath)
 	databaseDsn := resolveString(env.DatabaseDsn, flag.D, flagSet["d"], fileConf.DatabaseDsn)
 	secretKey := resolveString(env.SecretKey, flag.S, flagSet["s"], fileConf.SecretKey)
+	trustedSubnet := resolveString(env.TrustedSubnet, flag.T, flagSet["t"], fileConf.TrustedSubnet)
 	auditFile := resolveString(env.AuditFile, flag.AuditFile, flagSet["audit-file"], fileConf.AuditFile)
 	auditURL := resolveString(env.AuditURL, flag.AuditURL, flagSet["audit-url"], fileConf.AuditURL)
 
@@ -60,11 +64,13 @@ func GetConfig() (Config, error) {
 
 	return Config{
 		ServerAddress:   serverAddress,
+		GRPCAddress:     grpcAddress,
 		BaseURL:         baseURL,
 		FileStoragePath: fileStoragePath,
 		DatabaseDsn:     databaseDsn,
 		SecretKey:       secretKey,
 		EnableHTTPS:     enableHTTPS,
+		TrustedSubnet:   trustedSubnet,
 		AuditFile:       auditFile,
 		AuditURL:        auditURL,
 	}, nil

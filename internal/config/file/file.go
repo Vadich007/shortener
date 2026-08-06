@@ -10,10 +10,12 @@ import (
 // EnableHTTPS — указатель, чтобы отличать отсутствие значения в файле от явного false.
 type FileConfig struct {
 	ServerAddress   *string `json:"server_address,omitempty"`
+	GRPCAddress     *string `json:"grpc_address,omitempty"`
 	BaseURL         *string `json:"base_url,omitempty"`
 	FileStoragePath *string `json:"file_storage_path,omitempty"`
 	DatabaseDsn     *string `json:"database_dsn,omitempty"`
 	SecretKey       *string `json:"secret_key,omitempty"`
+	TrustedSubnet   *string `json:"trusted_subnet,omitempty"`
 	AuditFile       *string `json:"audit_file,omitempty"`
 	AuditURL        *string `json:"audit_url,omitempty"`
 	EnableHTTPS     *bool   `json:"enable_https,omitempty"`
